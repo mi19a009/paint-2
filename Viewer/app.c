@@ -34,19 +34,21 @@ DEFINE_ACCELS (ACCELS_PRINT,        "<Ctrl>p", NULL);
 DEFINE_ACCELS (ACCELS_QUIT,         "<Ctrl>q", NULL);
 DEFINE_ACCELS (ACCELS_RESTORE_ZOOM, "<Ctrl>0", NULL);
 DEFINE_ACCELS (ACCELS_SHORTCUTS,    "<Ctrl>F1", "<Ctrl>question", "<Ctrl>slash", NULL);
+DEFINE_ACCELS (ACCELS_UNFULLSCREEN, "Escape", NULL);
 DEFINE_ACCELS (ACCELS_ZOOM_IN,      "<Ctrl>plus", "<Ctrl>semicolon", NULL);
 DEFINE_ACCELS (ACCELS_ZOOM_OUT,     "<Ctrl>minus", NULL);
 
 /* キーボード ショートカット */
 static const AccelEntry ACCEL_ENTRIES [] =
 {
-	{ "win.fullscreen",        ACCELS_FULLSCREEN   },
 	{ "app.new",               ACCELS_NEW          },
+	{ "win.fullscreen",        ACCELS_FULLSCREEN   },
 	{ "win.open",              ACCELS_OPEN         },
 	{ "win.print",             ACCELS_PRINT        },
 	{ "win.quit",              ACCELS_QUIT         },
 	{ "win.restore-zoom",      ACCELS_RESTORE_ZOOM },
 	{ "win.show-help-overlay", ACCELS_SHORTCUTS    },
+	{ "win.unfullscreen",      ACCELS_UNFULLSCREEN },
 	{ "win.zoom-in",           ACCELS_ZOOM_IN      },
 	{ "win.zoom-out",          ACCELS_ZOOM_OUT     },
 };
@@ -66,7 +68,7 @@ static void accelerate (GtkApplication *application)
 	int n;
 	entries = ACCEL_ENTRIES;
 
-	for (n = 0; n < (int) G_N_ELEMENTS (ACCEL_ENTRIES); n++)
+	for (n = 0; n < G_N_ELEMENTS (ACCEL_ENTRIES); n++)
 	{
 		gtk_application_set_accels_for_action (application, entries->detailed_action_name, entries->accels);
 		entries++;
@@ -92,7 +94,7 @@ static void activate (GApplication *application)
 /**
 	@brief ドキュメントを作成します。
 */
-static void activate_new (GSimpleAction *, GVariant *, void *application)
+static void activate_new (GSimpleAction *action, GVariant *parameter, void *application)
 {
 	GtkWidget *document;
 	document = viewer_document_new (G_APPLICATION (application), NULL);
@@ -102,7 +104,7 @@ static void activate_new (GSimpleAction *, GVariant *, void *application)
 /**
 	@brief ドキュメントを開きます。
 */
-static void open (GApplication *application, GFile **files, int n_files, const char *)
+static void open (GApplication *application, GFile **files, int n_files, const char *hint)
 {
 	GtkWidget *document;
 	int n;
@@ -148,7 +150,7 @@ static void viewer_application_class_init (ViewerApplicationClass *application)
 /**
 	@brief クラスのインスタンスを初期化します。
 */
-static void viewer_application_init (ViewerApplication *)
+static void viewer_application_init (ViewerApplication *application)
 {
 }
 

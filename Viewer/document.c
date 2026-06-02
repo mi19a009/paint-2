@@ -34,33 +34,39 @@ struct _ViewerDocument
 	GtkWidget *canvas;
 	GFile     *file;
 	GdkPixbuf *image;
-	int        zoom;
+	short      zoom;
+	short      fullscreen;
 };
 
 static void     activate_about                 (GSimpleAction *action, GVariant *parameter, void *document);
+static void     activate_fullscreen            (GSimpleAction *action, GVariant *parameter, void *document);
 static void     activate_open                  (GSimpleAction *action, GVariant *parameter, void *document);
 static void     activate_print                 (GSimpleAction *action, GVariant *parameter, void *document);
 static void     activate_quit                  (GSimpleAction *action, GVariant *parameter, void *document);
 static void     activate_restore_zoom          (GSimpleAction *action, GVariant *parameter, void *document);
+static void     activate_unfullscreen          (GSimpleAction *action, GVariant *parameter, void *document);
 static void     activate_zoom_in               (GSimpleAction *action, GVariant *parameter, void *document);
 static void     activate_zoom_out              (GSimpleAction *action, GVariant *parameter, void *document);
 static void     begin_print                    (GtkPrintOperation *operation, GtkPrintContext *context, void *document);
 static void     dispose                        (GObject *document);
 static void     draw                           (ViewerDocument *document);
-static gboolean draw_area                      (GtkWidget *area, cairo_t *cairo, void *document);
+static gboolean draw_canvas                    (GtkWidget *canvas, cairo_t *cairo, void *document);
 static void     draw_image                     (ViewerDocument *document, cairo_t *cairo);
 static void     draw_page                      (GtkPrintOperation *operation, GtkPrintContext *context, int page, void *document);
+static void     get_property                   (GObject *document, guint property_id, GValue *value, GParamSpec *pspec);
 static void     init_canvas                    (ViewerDocument *document, GtkContainer *parent);
 static void     init_client                    (ViewerDocument *document, GtkContainer *parent);
-static void     get_property                   (GObject *document, guint property_id, GValue *value, GParamSpec *pspec);
 static void     set_property                   (GObject *document, guint property_id, const GValue *value, GParamSpec *pspec);
 static void     update_canvas_size             (ViewerDocument *document);
+static void     update_fullscreen_actions      (ViewerDocument *document);
 static void     update_image                   (ViewerDocument *document);
 static void     update_image_actions           (ViewerDocument *document);
 static void     update_title                   (ViewerDocument *document);
+static gboolean window_state_event             (GtkWidget *document, GdkEventWindowState *event);
 static void     viewer_document_class_init     (ViewerDocumentClass *document);
 static float    viewer_document_get_zoom_scale (ViewerDocument *document);
 static void     viewer_document_init           (ViewerDocument *document);
+static void     viewer_document_set_fullscreen (ViewerDocument *document, gboolean fullscreen);
 
 /* Viewer Document クラス */
 G_DEFINE_FINAL_TYPE (ViewerDocument, viewer_document, GTK_TYPE_APPLICATION_WINDOW);
@@ -68,13 +74,15 @@ G_DEFINE_FINAL_TYPE (ViewerDocument, viewer_document, GTK_TYPE_APPLICATION_WINDO
 /* メニュー項目のアクション */
 static const GActionEntry ACTION_ENTRIES [] =
 {
-	{ "open",         activate_open,         NULL, NULL, NULL, { 0 }},
-	{ "print",        activate_print,        NULL, NULL, NULL, { 0 }},
-	{ "show-about",   activate_about,        NULL, NULL, NULL, { 0 }},
-	{ "quit",         activate_quit,         NULL, NULL, NULL, { 0 }},
-	{ "restore-zoom", activate_restore_zoom, NULL, NULL, NULL, { 0 }},
-	{ "zoom-in",      activate_zoom_in,      NULL, NULL, NULL, { 0 }},
-	{ "zoom-out",     activate_zoom_out,     NULL, NULL, NULL, { 0 }},
+	{ "fullscreen",   activate_fullscreen,   NULL, "false" },
+	{ "open",         activate_open,         NULL, NULL    },
+	{ "print",        activate_print,        NULL, NULL    },
+	{ "show-about",   activate_about,        NULL, NULL    },
+	{ "quit",         activate_quit,         NULL, NULL    },
+	{ "restore-zoom", activate_restore_zoom, NULL, NULL    },
+	{ "unfullscreen", activate_unfullscreen, NULL, NULL    },
+	{ "zoom-in",      activate_zoom_in,      NULL, NULL    },
+	{ "zoom-out",     activate_zoom_out,     NULL, NULL    },
 };
 
 /* 画像が存在する場合に実行できるアクション */
@@ -89,15 +97,30 @@ static const char *IMAGE_ACTION_NAMES [] =
 /**
 	@brief バージョン情報を表示します。
 */
-static void activate_about (GSimpleAction *, GVariant *, void *document)
+static void activate_about (GSimpleAction *action, GVariant *parameter, void *document)
 {
 	about (GTK_WINDOW (document));
 }
 
 /**
+	@brief ウィンドウを全画面表示します。
+*/
+static void activate_fullscreen (GSimpleAction *action, GVariant *parameter, void *document)
+{
+	if (VIEWER_DOCUMENT (document)->fullscreen)
+	{
+		gtk_window_unfullscreen (GTK_WINDOW (document));
+	}
+	else
+	{
+		gtk_window_fullscreen (GTK_WINDOW (document));
+	}
+}
+
+/**
 	@brief ドキュメント ファイルを開きます。
 */
-static void activate_open (GSimpleAction *, GVariant *, void *document)
+static void activate_open (GSimpleAction *action, GVariant *parameter, void *document)
 {
 	GtkFileChooserNative *dialog;
 	GFile *file;
@@ -116,7 +139,7 @@ static void activate_open (GSimpleAction *, GVariant *, void *document)
 /**
 	@brief 印刷ダイアログを開きます。
 */
-static void activate_print (GSimpleAction *, GVariant *, void *document)
+static void activate_print (GSimpleAction *action, GVariant *parameter, void *document)
 {
 	GtkPrintOperation *operation;
 	GError *error;
@@ -137,7 +160,7 @@ static void activate_print (GSimpleAction *, GVariant *, void *document)
 /**
 	@brief ウィンドウを閉じます。
 */
-static void activate_quit (GSimpleAction *, GVariant *, void *document)
+static void activate_quit (GSimpleAction *action, GVariant *parameter, void *document)
 {
 	gtk_window_close (GTK_WINDOW (document));
 }
@@ -145,15 +168,23 @@ static void activate_quit (GSimpleAction *, GVariant *, void *document)
 /**
 	@brief 既定の拡大率に戻します。
 */
-static void activate_restore_zoom (GSimpleAction *, GVariant *, void *document)
+static void activate_restore_zoom (GSimpleAction *action, GVariant *parameter, void *document)
 {
 	viewer_document_set_zoom (document, ZOOM_PROPERTY_DEFAULT_VALUE);
 }
 
 /**
+	@brief 前画面表示を解除します。
+*/
+static void activate_unfullscreen (GSimpleAction *action, GVariant *parameter, void *document)
+{
+	gtk_window_unfullscreen (GTK_WINDOW (document));
+}
+
+/**
 	@brief ドキュメントを拡大します。
 */
-static void activate_zoom_in (GSimpleAction *, GVariant *, void *document)
+static void activate_zoom_in (GSimpleAction *action, GVariant *parameter, void *document)
 {
 	int zoom, result;
 	zoom = VIEWER_DOCUMENT (document)->zoom;
@@ -170,7 +201,7 @@ static void activate_zoom_in (GSimpleAction *, GVariant *, void *document)
 /**
 	@brief ドキュメントを縮小します。
 */
-static void activate_zoom_out (GSimpleAction *, GVariant *, void *document)
+static void activate_zoom_out (GSimpleAction *action, GVariant *parameter, void *document)
 {
 	int zoom, result;
 	zoom = VIEWER_DOCUMENT (document)->zoom;
@@ -187,7 +218,7 @@ static void activate_zoom_out (GSimpleAction *, GVariant *, void *document)
 /**
 	@brief 印刷するページ数を設定します。
 */
-static void begin_print (GtkPrintOperation *operation, GtkPrintContext *, void *)
+static void begin_print (GtkPrintOperation *operation, GtkPrintContext *context, void *document)
 {
 	gtk_print_operation_set_n_pages (operation, N_PAGES);
 }
@@ -216,7 +247,7 @@ static void draw (ViewerDocument *document)
 /**
 	@brief 規定の領域に画像を描画します。
 */
-static gboolean draw_area (GtkWidget *, cairo_t *cairo, void *document)
+static gboolean draw_canvas (GtkWidget *canvas, cairo_t *cairo, void *document)
 {
 	draw_image (document, cairo);
 	return FALSE;
@@ -245,7 +276,7 @@ static void draw_image (ViewerDocument *document, cairo_t *cairo)
 /**
 	@brief 現在のページに画像を描画します。
 */
-static void draw_page (GtkPrintOperation *, GtkPrintContext *context, int, void *document)
+static void draw_page (GtkPrintOperation *operation, GtkPrintContext *context, int, void *document)
 {
 	cairo_t *cairo;
 	cairo = gtk_print_context_get_cairo_context (context);
@@ -278,7 +309,7 @@ static void init_canvas (ViewerDocument *document, GtkContainer *parent)
 {
 	GtkWidget *canvas;
 	document->canvas = canvas = gtk_drawing_area_new ();
-	g_signal_connect (canvas, "draw", G_CALLBACK (draw_area), document);
+	g_signal_connect (canvas, "draw", G_CALLBACK (draw_canvas), document);
 	gtk_widget_set_visible (canvas, TRUE);
 	gtk_container_add (parent, canvas);
 }
@@ -343,6 +374,20 @@ static void update_canvas_size (ViewerDocument *document)
 }
 
 /**
+	@brief フルスクリーン時はメニュー項目にチェックを付けます。
+*/
+static void update_fullscreen_actions (ViewerDocument *document)
+{
+	GAction *action;
+	action = g_action_map_lookup_action (G_ACTION_MAP (document), "fullscreen");
+
+	if (G_IS_SIMPLE_ACTION (action))
+	{
+		g_simple_action_set_state (G_SIMPLE_ACTION (action), g_variant_new_boolean (document->fullscreen));
+	}
+}
+
+/**
 	@brief 画像を更新します。
 */
 static void update_image (ViewerDocument *document)
@@ -381,7 +426,7 @@ static void update_image_actions (ViewerDocument *document)
 	actions = G_ACTION_MAP (document);
 	enabled = document->image != NULL;
 
-	for (n = 0; n < (int) G_N_ELEMENTS (IMAGE_ACTION_NAMES); n++)
+	for (n = 0; n < G_N_ELEMENTS (IMAGE_ACTION_NAMES); n++)
 	{
 		action = g_action_map_lookup_action (actions, IMAGE_ACTION_NAMES [n]);
 
@@ -424,6 +469,18 @@ static void update_title (ViewerDocument *document)
 }
 
 /**
+	@brief ウィンドウのフルスクリーン化を追跡します。
+*/
+static gboolean window_state_event (GtkWidget *document, GdkEventWindowState *event)
+{
+	gboolean state;
+	GTK_WIDGET_CLASS (viewer_document_parent_class)->window_state_event (document, event);
+	state = event->new_window_state & GDK_WINDOW_STATE_FULLSCREEN;
+	viewer_document_set_fullscreen (VIEWER_DOCUMENT (document), state);
+	return FALSE;
+}
+
+/**
 	@brief プロパティをインストールします。
 */
 static void viewer_document_class_init (ViewerDocumentClass *document)
@@ -431,6 +488,7 @@ static void viewer_document_class_init (ViewerDocumentClass *document)
 	G_OBJECT_CLASS (document)->dispose = dispose;
 	G_OBJECT_CLASS (document)->get_property = get_property;
 	G_OBJECT_CLASS (document)->set_property = set_property;
+	GTK_WIDGET_CLASS (document)->window_state_event = window_state_event;
 	OBJECT_CLASS_INSTALL_PROPERTY (G_OBJECT_CLASS (document), FILE_PROPERTY);
 	OBJECT_CLASS_INSTALL_PROPERTY (G_OBJECT_CLASS (document), ZOOM_PROPERTY);
 }
@@ -511,6 +569,20 @@ void viewer_document_set_file (ViewerDocument *document, GFile *file)
 		update_image_actions (document);
 		update_canvas_size (document);
 		draw (document);
+	}
+}
+
+/**
+	@brief 現在のウィンドウがフルスクリーンかどうかを表す値を設定します。
+*/
+static void viewer_document_set_fullscreen (ViewerDocument *document, gboolean fullscreen)
+{
+	fullscreen = fullscreen != 0;
+
+	if (document->fullscreen != fullscreen)
+	{
+		document->fullscreen = fullscreen;
+		update_fullscreen_actions (document);
 	}
 }
 

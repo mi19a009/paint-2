@@ -1,9 +1,9 @@
 # Make
 BUILD   = build
 GTK     = pkg-config gtk+-3.0
-CFLAGS  = -Wall -Wextra $(shell $(GTK) --cflags)
-CDEBUG  = -g
-CNDEBUG = -O2 -DNDEBUG -DG_DISABLE_ASSERT -DG_DISABLE_CAST_CHECKS
+CFLAGS  = -Wall $(shell $(GTK) --cflags)
+CDEBUG  = -O0 -g
+CNDEBUG = -O3 -DNDEBUG -DG_DISABLE_ASSERT -DG_DISABLE_CAST_CHECKS
 LIBS    = -lm $(shell $(GTK) --libs)
 CR      = glib-compile-resources --generate-source --target
 LINGUAS = ja
