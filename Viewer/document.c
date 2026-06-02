@@ -31,11 +31,12 @@
 struct _ViewerDocument
 {
 	GtkApplicationWindow parent_instance;
-	GtkWidget *canvas;
-	GFile     *file;
-	GdkPixbuf *image;
-	short      zoom;
-	short      fullscreen;
+	GtkWidget        *canvas;
+	GFile            *file;
+	GdkPixbuf        *image;
+	GtkPrintSettings *settings;
+	short             zoom;
+	short             fullscreen;
 };
 
 static void     activate_about                 (GSimpleAction *action, GVariant *parameter, void *document);
@@ -51,7 +52,6 @@ static void     begin_print                    (GtkPrintOperation *operation, Gt
 static void     dispose                        (GObject *document);
 static void     draw                           (ViewerDocument *document);
 static gboolean draw_canvas                    (GtkWidget *canvas, cairo_t *cairo, void *document);
-static void     draw_image                     (ViewerDocument *document, cairo_t *cairo);
 static void     draw_page                      (GtkPrintOperation *operation, GtkPrintContext *context, int page, void *document);
 static void     get_property                   (GObject *document, guint property_id, GValue *value, GParamSpec *pspec);
 static void     init_canvas                    (ViewerDocument *document, GtkContainer *parent);
@@ -67,6 +67,7 @@ static void     viewer_document_class_init     (ViewerDocumentClass *document);
 static float    viewer_document_get_zoom_scale (ViewerDocument *document);
 static void     viewer_document_init           (ViewerDocument *document);
 static void     viewer_document_set_fullscreen (ViewerDocument *document, gboolean fullscreen);
+static void     viewer_document_set_settings   (ViewerDocument *document, GtkPrintSettings *settings);
 
 /* Viewer Document クラス */
 G_DEFINE_FINAL_TYPE (ViewerDocument, viewer_document, GTK_TYPE_APPLICATION_WINDOW);
@@ -142,19 +143,29 @@ static void activate_open (GSimpleAction *action, GVariant *parameter, void *doc
 static void activate_print (GSimpleAction *action, GVariant *parameter, void *document)
 {
 	GtkPrintOperation *operation;
+	GtkPrintSettings *settings;
 	GError *error;
 	operation = gtk_print_operation_new ();
+	settings = VIEWER_DOCUMENT (document)->settings;
 	error = NULL;
 	g_signal_connect (operation, "begin-print", G_CALLBACK (begin_print), document);
 	g_signal_connect (operation, "draw-page", G_CALLBACK (draw_page), document);
+	gtk_print_operation_set_embed_page_setup (operation, TRUE);
+	gtk_print_operation_set_print_settings (operation, settings);
 	gtk_print_operation_run (operation, GTK_PRINT_OPERATION_ACTION_PRINT_DIALOG, GTK_WINDOW (document), &error);
-	g_object_unref (operation);
+	settings = gtk_print_operation_get_print_settings (operation);
 
+	if (settings)
+	{
+		viewer_document_set_settings (document, settings);
+	}
 	if (error)
 	{
 		alert (GTK_WINDOW (document), error);
 		g_error_free (error);
 	}
+
+	g_object_unref (operation);
 }
 
 /**
@@ -230,6 +241,7 @@ static void dispose (GObject *document)
 {
 	g_clear_object (&VIEWER_DOCUMENT (document)->file);
 	g_clear_object (&VIEWER_DOCUMENT (document)->image);
+	g_clear_object (&VIEWER_DOCUMENT (document)->settings);
 	G_OBJECT_CLASS (viewer_document_parent_class)->dispose (document);
 }
 
@@ -249,38 +261,63 @@ static void draw (ViewerDocument *document)
 */
 static gboolean draw_canvas (GtkWidget *canvas, cairo_t *cairo, void *document)
 {
-	draw_image (document, cairo);
+	GdkPixbuf *image;
+	double scale;
+	image = VIEWER_DOCUMENT (document)->image;
+
+	if (image)
+	{
+		gdk_cairo_set_source_pixbuf (cairo, image, 0, 0);
+		scale = viewer_document_get_zoom_scale (document);
+		cairo_scale (cairo, scale, scale);
+		cairo_paint (cairo);
+	}
+
 	return FALSE;
 }
 
 /**
-	@brief 画像を描画します。
-*/
-static void draw_image (ViewerDocument *document, cairo_t *cairo)
-{
-	float scale;
-
-	if (document->image)
-	{
-		if (document->zoom != ZOOM_PROPERTY_DEFAULT_VALUE)
-		{
-			scale = viewer_document_get_zoom_scale (document);
-			cairo_scale (cairo, scale, scale);
-		}
-
-		gdk_cairo_set_source_pixbuf (cairo, document->image, 0, 0);
-		cairo_paint (cairo);
-	}
-}
-
-/**
 	@brief 現在のページに画像を描画します。
+	ページの大きさに合わせて画像を拡大します。
+	画像を中央寄せします。
 */
 static void draw_page (GtkPrintOperation *operation, GtkPrintContext *context, int, void *document)
 {
 	cairo_t *cairo;
-	cairo = gtk_print_context_get_cairo_context (context);
-	draw_image (document, cairo);
+	GdkPixbuf *image;
+	int image_width, image_height;
+	double context_width, context_height;
+	double image_aspect, context_aspect;
+	double scale, x, y;
+	image = VIEWER_DOCUMENT (document)->image;
+
+	if (image)
+	{
+		image_width = gdk_pixbuf_get_width (image);
+		image_height = gdk_pixbuf_get_height (image);
+		image_aspect = image_width / (double) image_height;
+		context_width = gtk_print_context_get_width (context);
+		context_height = gtk_print_context_get_height (context);
+		context_aspect = context_width / context_height;
+
+		if (image_aspect < context_aspect)
+		{
+			scale = context_height / image_height;
+			x = ((context_width / scale) - image_width) / 2;
+			y = 0;
+		}
+		else
+		{
+			scale = context_width / image_width;
+			x = 0;
+			y = ((context_height / scale) - image_height) / 2;
+		}
+
+		cairo = gtk_print_context_get_cairo_context (context);
+		cairo_scale (cairo, scale, scale);
+		gdk_cairo_set_source_pixbuf (cairo, image, x, y);
+		cairo_paint (cairo);
+	}
 }
 
 /**
@@ -598,5 +635,27 @@ void viewer_document_set_zoom (ViewerDocument *document, int zoom)
 		document->zoom = zoom;
 		update_title (document);
 		update_canvas_size (document);
+	}
+}
+
+/**
+	@brief 印刷方法を設定します。
+*/
+static void viewer_document_set_settings (ViewerDocument *document, GtkPrintSettings *settings)
+{
+	if (document->settings != settings)
+	{
+		if (document->settings)
+		{
+			g_object_unref (document->settings);
+		}
+		if (settings)
+		{
+			document->settings = g_object_ref (settings);
+		}
+		else
+		{
+			document->settings = NULL;
+		}
 	}
 }
