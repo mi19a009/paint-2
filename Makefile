@@ -1,31 +1,26 @@
 # Make
-BUILD   = build
-GTK     = pkg-config gtk+-3.0
-CFLAGS  = -Wall $(shell $(GTK) --cflags)
-CDEBUG  = -O0 -g
-CNDEBUG = -O3 -DNDEBUG -DG_DISABLE_ASSERT -DG_DISABLE_CAST_CHECKS
-LIBS    = -lm $(shell $(GTK) --libs)
-CR      = glib-compile-resources --generate-source --target
-LINGUAS = ja
-MSGFMT  = $(addprefix $(BUILD)/, $(addsuffix /$(MSGOBJ), $(LINGUAS)))
-MSGOBJ  = LC_MESSAGES/paint.mo
-export BUILD CFLAGS LIBS CR
-.PHONY: all build clean debug msgfmt release viewer
-all: msgfmt build
-build: viewer
-msgfmt: $(MSGFMT)
+BUILD   = -Wall -fanalyzer `pkg-config gtk+-3.0 --cflags`
+DEBUG   = -O0 -g
+RELEASE = -O2 -march=native -mtune=native -DNDEBUG -DG_DISABLE_ASSERT -DG_DISABLE_CAST_CHECKS
+CFLAGS  = $(BUILD) $(RELEASE)
+LIBS    = -lm `pkg-config gtk+-3.0 --libs`
+OBJDIR  = release
+TARGET  = install
+export CC CFLAGS LIBS
+.PHONY: all build clean debug install release uninstall Viewer
+all: Viewer
+install: all
+settings uninstall:
+	@$(MAKE) TARGET=$@
 clean:
-	@$(RM) */*/$(MSGOBJ)
-	@$(MAKE) build TARGET=clean
-	@$(MAKE) build TARGET=clean BUILD=debug
-	@$(MAKE) build TARGET=clean BUILD=release
+	@$(MAKE) TARGET=$@ OBJDIR=build
+	@$(MAKE) TARGET=$@ OBJDIR=debug
+	@$(MAKE) TARGET=$@ OBJDIR=release
+build:
+	@$(MAKE) TARGET=build OBJDIR=build "CFLAGS = $(BUILD)"
 debug:
-	@$(MAKE) BUILD=debug "CFLAGS = $(CFLAGS) $(CDEBUG)"
+	@$(MAKE) TARGET=build OBJDIR=debug "CFLAGS = $(BUILD) $(DEBUG)"
 release:
-	@$(MAKE) BUILD=release "CFLAGS = $(CFLAGS) $(CNDEBUG)"
-viewer:
-	@mkdir -p $(BUILD)
-	@cd Viewer && $(MAKE) $(TARGET) OUT=../$(BUILD)/viewer
-$(MSGFMT): $(BUILD)/%/$(MSGOBJ): msg/%.po
-	@mkdir -p $(dir $@)
-	@msgfmt -o $@ $<
+	@$(MAKE) TARGET=build OBJDIR=release "CFLAGS = $(BUILD) $(RELEASE)"
+Viewer:
+	@cd $@ && $(MAKE) $(TARGET) OBJDIR=$(OBJDIR)

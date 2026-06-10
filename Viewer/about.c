@@ -4,7 +4,7 @@
 #include "viewer.h"
 #define DIALOG_COPYRIGHT        "Copyright © 2026 Taichi Murakami. All rights reserved."
 #define DIALOG_LICENSE_TYPE     GTK_LICENSE_MIT_X11
-#define DIALOG_LOGO_ICON_NAME   "application-x-executable"
+#define DIALOG_LOGO_ICON_NAME   "viewer"
 #define DIALOG_PROGRAM_NAME     TEXT ("Picture Viewer")
 #define DIALOG_WEBSITE          "https://github.com/mi19a009/paint-2"
 

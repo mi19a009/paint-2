@@ -13,6 +13,9 @@
 #define FILE_PROPERTY_FLAGS                     G_PARAM_READWRITE
 #define FILE_PROPERTY_PSPEC                     PARAM_SPEC_OBJECT (FILE_PROPERTY)
 #define N_PAGES                                 1
+#define SETTINGS_WINDOW                         "com.github.mi19a009.PictureViewer.window"
+#define SETTINGS_WINDOW_MAXIMIZED               "maximized"
+#define SETTINGS_WINDOW_SIZE                    "size"
 #define TITLE                                   TEXT ("Picture Viewer")
 #define TITLE_CCH                               256
 #define TITLE_OPEN                              TEXT ("Open File")
@@ -35,8 +38,11 @@ struct _ViewerDocument
 	GFile            *file;
 	GdkPixbuf        *image;
 	GtkPrintSettings *settings;
+	int               width;
+	int               height;
 	short             zoom;
-	short             fullscreen;
+	unsigned char     fullscreen;
+	unsigned char     maximized;
 };
 
 static void     activate_about                 (GSimpleAction *action, GVariant *parameter, void *document);
@@ -48,7 +54,10 @@ static void     activate_restore_zoom          (GSimpleAction *action, GVariant 
 static void     activate_unfullscreen          (GSimpleAction *action, GVariant *parameter, void *document);
 static void     activate_zoom_in               (GSimpleAction *action, GVariant *parameter, void *document);
 static void     activate_zoom_out              (GSimpleAction *action, GVariant *parameter, void *document);
+static void     apply                          (ViewerDocument *document);
 static void     begin_print                    (GtkPrintOperation *operation, GtkPrintContext *context, void *document);
+static void     constructed                    (GObject *document);
+static void     destroy                        (GtkWidget *document);
 static void     dispose                        (GObject *document);
 static void     draw                           (ViewerDocument *document);
 static gboolean draw_canvas                    (GtkWidget *canvas, cairo_t *cairo, void *document);
@@ -56,7 +65,10 @@ static void     draw_page                      (GtkPrintOperation *operation, Gt
 static void     get_property                   (GObject *document, guint property_id, GValue *value, GParamSpec *pspec);
 static void     init_canvas                    (ViewerDocument *document, GtkContainer *parent);
 static void     init_client                    (ViewerDocument *document, GtkContainer *parent);
+static void     load                           (ViewerDocument *document);
+static void     save                           (ViewerDocument *document);
 static void     set_property                   (GObject *document, guint property_id, const GValue *value, GParamSpec *pspec);
+static void     size_allocate                  (GtkWidget *document, GtkAllocation *allocation);
 static void     update_canvas_size             (ViewerDocument *document);
 static void     update_fullscreen_actions      (ViewerDocument *document);
 static void     update_image                   (ViewerDocument *document);
@@ -227,11 +239,43 @@ static void activate_zoom_out (GSimpleAction *action, GVariant *parameter, void 
 }
 
 /**
+	@brief ウィンドウの設定を適用します。
+*/
+static void apply (ViewerDocument *document)
+{
+	gtk_window_set_default_size (GTK_WINDOW (document), document->width, document->height);
+
+	if (document->maximized)
+	{
+		gtk_window_maximize (GTK_WINDOW (document));
+	}
+}
+
+/**
 	@brief 印刷するページ数を設定します。
 */
 static void begin_print (GtkPrintOperation *operation, GtkPrintContext *context, void *document)
 {
 	gtk_print_operation_set_n_pages (operation, N_PAGES);
+}
+
+/**
+	@brief ウィンドウの設定を読み込んで適用します。
+*/
+static void constructed (GObject *document)
+{
+	load (VIEWER_DOCUMENT (document));
+	apply (VIEWER_DOCUMENT (document));
+	G_OBJECT_CLASS (viewer_document_parent_class)->constructed (document);
+}
+
+/**
+	@brief ウィンドウを閉じます。
+*/
+static void destroy (GtkWidget *document)
+{
+	save (VIEWER_DOCUMENT (document));
+	GTK_WIDGET_CLASS (viewer_document_parent_class)->destroy (document);
 }
 
 /**
@@ -366,6 +410,30 @@ static void init_client (ViewerDocument *document, GtkContainer *parent)
 }
 
 /**
+	@brief ウィンドウの設定を読み込みます。
+*/
+static void load (ViewerDocument *document)
+{
+	GSettings *settings;
+	settings = g_settings_new (SETTINGS_WINDOW);
+	document->maximized = g_settings_get_boolean (settings, SETTINGS_WINDOW_MAXIMIZED);
+	g_settings_get (settings, SETTINGS_WINDOW_SIZE, "(ii)", &document->width, &document->height);
+	g_object_unref (settings);
+}
+
+/**
+	@brief ウィンドウの設定を書き込みます。
+*/
+static void save (ViewerDocument *document)
+{
+	GSettings *settings;
+	settings = g_settings_new (SETTINGS_WINDOW);
+	g_settings_set_boolean (settings, SETTINGS_WINDOW_MAXIMIZED, document->maximized);
+	g_settings_set (settings, SETTINGS_WINDOW_SIZE, "(ii)", document->width, document->height);
+	g_object_unref (settings);
+}
+
+/**
 	@brief プロパティを設定します。
 */
 static void set_property (GObject *document, guint property_id, const GValue *value, GParamSpec *pspec)
@@ -381,6 +449,19 @@ static void set_property (GObject *document, guint property_id, const GValue *va
 	default:
 		G_OBJECT_WARN_INVALID_PROPERTY_ID (document, property_id, pspec);
 		break;
+	}
+}
+
+/**
+	@brief ウィンドウの大きさを変更します。
+*/
+static void size_allocate (GtkWidget *document, GtkAllocation *allocation)
+{
+	GTK_WIDGET_CLASS (viewer_document_parent_class)->size_allocate (document, allocation);
+
+	if (!VIEWER_DOCUMENT (document)->maximized)
+	{
+		gtk_window_get_size (GTK_WINDOW (document), &VIEWER_DOCUMENT (document)->width, &VIEWER_DOCUMENT (document)->height);
 	}
 }
 
@@ -512,8 +593,10 @@ static gboolean window_state_event (GtkWidget *document, GdkEventWindowState *ev
 {
 	gboolean state;
 	GTK_WIDGET_CLASS (viewer_document_parent_class)->window_state_event (document, event);
-	state = event->new_window_state & GDK_WINDOW_STATE_FULLSCREEN;
+	state = (event->new_window_state & GDK_WINDOW_STATE_FULLSCREEN) != 0;
 	viewer_document_set_fullscreen (VIEWER_DOCUMENT (document), state);
+	state = (event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+	VIEWER_DOCUMENT (document)->maximized = state;
 	return FALSE;
 }
 
@@ -522,9 +605,12 @@ static gboolean window_state_event (GtkWidget *document, GdkEventWindowState *ev
 */
 static void viewer_document_class_init (ViewerDocumentClass *document)
 {
+	G_OBJECT_CLASS (document)->constructed = constructed;
 	G_OBJECT_CLASS (document)->dispose = dispose;
 	G_OBJECT_CLASS (document)->get_property = get_property;
 	G_OBJECT_CLASS (document)->set_property = set_property;
+	GTK_WIDGET_CLASS (document)->destroy = destroy;
+	GTK_WIDGET_CLASS (document)->size_allocate = size_allocate;
 	GTK_WIDGET_CLASS (document)->window_state_event = window_state_event;
 	OBJECT_CLASS_INSTALL_PROPERTY (G_OBJECT_CLASS (document), FILE_PROPERTY);
 	OBJECT_CLASS_INSTALL_PROPERTY (G_OBJECT_CLASS (document), ZOOM_PROPERTY);

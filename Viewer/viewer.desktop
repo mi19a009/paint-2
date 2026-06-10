@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Picture Viewer
+Comment=Picture Viewer
+Exec=BINNAME
+Icon=com.github.mi19a009.PictureViewer
+Terminal=false
+Type=Application
+StartupNotify=true
+X-Ubuntu-Gettext-Domain=BINNAME

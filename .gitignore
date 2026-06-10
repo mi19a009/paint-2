@@ -4,7 +4,8 @@
 build
 debug
 release
-resource.c
 xcuserdata
 *.aps
+*.gresource.c
 *.user
+*.valid

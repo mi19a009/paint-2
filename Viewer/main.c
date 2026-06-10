@@ -3,11 +3,30 @@
 #include <glib/gi18n.h>
 #include <locale.h>
 #include "viewer.h"
-#define APPLICATION_CODESET     "UTF-8"
-#define APPLICATION_DOMAIN      "paint"
-#define APPLICATION_ID          "com.github.mi19a009.viewer"
-#define APPLICATION_LOCALE      ""
-#define APPLICATION_PROC        "/proc/self/exe"
+#define APPLICATION_ID          "com.github.mi19a009.PictureViewer"
+
+/**
+	@brief メッセージ カタログへのパスを指定します。
+	メッセージ カタログへのパスとして ~/bin/a.out から ~/share/locale/ を導出します。
+	@param exe /proc/self/exe から得た ~/bin/a.out。
+*/
+static void bind (const char *exe)
+{
+	GPathBuf buf;
+	char *dir, *domain;
+	g_path_buf_init_from_path (&buf, exe);
+	g_path_buf_pop (&buf);
+	g_path_buf_pop (&buf);
+	g_path_buf_push (&buf, "share");
+	g_path_buf_push (&buf, "locale");
+	dir = g_path_buf_clear_to_path (&buf);
+	domain = g_path_get_basename (exe);
+	bindtextdomain (domain, dir);
+	bind_textdomain_codeset (domain, "UTF-8");
+	textdomain (domain);
+	g_free (domain);
+	g_free (dir);
+}
 
 /**
 	@brief メッセージ カタログへのパスを指定します。
@@ -15,19 +34,15 @@
 static void init (void)
 {
 	GError *error;
-	char *exe, *dir;
-	setlocale (LC_ALL, APPLICATION_LOCALE);
+	char *exe;
+	setlocale (LC_ALL, "");
 	error = NULL;
-	exe = g_file_read_link (APPLICATION_PROC, &error);
+	exe = g_file_read_link ("/proc/self/exe", &error);
 
 	if (exe)
 	{
-		dir = g_path_get_dirname (exe);
-		bindtextdomain           (APPLICATION_DOMAIN, dir);
-		bind_textdomain_codeset  (APPLICATION_DOMAIN, APPLICATION_CODESET);
-		textdomain               (APPLICATION_DOMAIN);
-		g_free                   (dir);
-		g_free                   (exe);
+		bind (exe);
+		g_free (exe);
 	}
 	if (error)
 	{

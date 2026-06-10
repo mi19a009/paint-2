@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+	<head>
+		<meta charset="UTF-8" />
+		<title>Makefile</title>
+	</head>
+	<body>
+		<h1>Makefile</h1>
+		<h2>Makefile ファイル</h2>
+		<p>
+			Makefile を用いて GCC を実行し、C ソース ファイルから実行可能ファイルを生成します。
+			Makefile のターゲットを以下に示します。
+		</p>
+		<dl>
+			<dt>build</dt>
+			<dd>
+				ソースをコンパイルして実行可能ファイルを生成します。
+			</dd>
+			<dt>clean</dt>
+			<dd>
+				生成したファイルを削除します。
+			</dd>
+			<dt>debug</dt>
+			<dd>
+				ソースをコンパイルして実行可能ファイルを生成します。
+				ソースをコンパイルする際はデバッグ オプションが指定されています。
+			</dd>
+			<dt>install</dt>
+			<dd>
+				アプリケーションをインストールします。即ち、
+				生成した実行可能ファイル、
+				環境設定ファイル (*.gschema.xml)、
+				Desktop Entry ファイル (*.desktop)、
+				アイコン ファイル (*.svg)、
+				およびメッセージ カタログ ファイル (*.mo) を配置します。
+			</dd>
+			<dt>release</dt>
+			<dd>
+				ソースをコンパイルして実行可能ファイルを生成します。
+				ソースをコンパイルする際は最適化オプションが指定されています。
+			</dd>
+			<dt>settings</dt>
+			<dd>環境設定ファイル (*.gschema.xml) を配置します。</dd>
+			<dt>uninstall</dt>
+			<dd>
+				アプリケーションをアンインストールします。即ち、
+				生成した実行可能ファイル、
+				環境設定ファイル (*.gschema.xml)、
+				Desktop Entry ファイル (*.desktop)、
+				アイコン ファイル (*.svg)、
+				およびメッセージ カタログ ファイル (*.mo) を削除します。
+			</dd>
+		</dl>
+		<h2>インストール</h2>
+		<p>
+			Makefile で install ターゲットを実施した場合に配置されるファイルを以下に示します。
+		</p>
+		<table>
+			<tr>
+				<th>取付項目</th>
+				<th>配置場所</th>
+			</tr>
+			<tr>
+				<td>実行可能ファイル</td>
+				<td>~/.local/bin/ など</td>
+			</tr>
+			<tr>
+				<td>環境設定ファイル (*.gschema.xml)</td>
+				<td>~/.local/share/glib-2.0/schemas/ など</td>
+			</tr>
+			<tr>
+				<td>Desktop Entry ファイル (*.desktop)</td>
+				<td>~/.local/share/applications/ など</td>
+			</tr>
+			<tr>
+				<td>アイコン ファイル (*.svg)</td>
+				<td>~/.local/share/icons/hicolor/scalable/apps/ など</td>
+			</tr>
+			<tr>
+				<td>メッセージ カタログ ファイル (*.mo)</td>
+				<td>~/.local/share/locale/ja/LC_MESSAGES/ など</td>
+			</tr>
+		</table>
+	</body>
+</html>
