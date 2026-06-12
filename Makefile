@@ -1,26 +1,17 @@
 # Make
-BUILD   = -Wall -fanalyzer `pkg-config gtk+-3.0 --cflags`
-DEBUG   = -O0 -g
-RELEASE = -O2 -march=native -mtune=native -DNDEBUG -DG_DISABLE_ASSERT -DG_DISABLE_CAST_CHECKS
-CFLAGS  = $(BUILD) $(RELEASE)
-LIBS    = -lm `pkg-config gtk+-3.0 --libs`
-OBJDIR  = release
-TARGET  = install
+CFLAGS   = $(DBUILD) $(DRELEASE)
+DBUILD   = -Wall -fanalyzer
+DDEBUG   = -O0 -g
+DRELEASE = -O2 -march=native -mtune=native -DNDEBUG -DG_DISABLE_ASSERT -DG_DISABLE_CAST_CHECKS
+TARGET   = release
 export CC CFLAGS LIBS
-.PHONY: all build clean debug install release uninstall Viewer
-all: Viewer
-install: all
-settings uninstall:
-	@$(MAKE) TARGET=$@
+.PHONY: build clean debug release Viewer
+release: Viewer
 clean:
-	@$(MAKE) TARGET=$@ OBJDIR=build
-	@$(MAKE) TARGET=$@ OBJDIR=debug
-	@$(MAKE) TARGET=$@ OBJDIR=release
+	@$(MAKE) TARGET=$@
 build:
-	@$(MAKE) TARGET=build OBJDIR=build "CFLAGS = $(BUILD)"
+	@$(MAKE) TARGET=$@ "CFLAGS = $(DBUILD)"
 debug:
-	@$(MAKE) TARGET=build OBJDIR=debug "CFLAGS = $(BUILD) $(DEBUG)"
-release:
-	@$(MAKE) TARGET=build OBJDIR=release "CFLAGS = $(BUILD) $(RELEASE)"
+	@$(MAKE) TARGET=$@ "CFLAGS = $(DBUILD) $(DDEBUG)"
 Viewer:
-	@cd $@ && $(MAKE) $(TARGET) OBJDIR=$(OBJDIR)
+	@cd $@ && $(MAKE) $(TARGET)
