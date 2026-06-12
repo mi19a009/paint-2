@@ -3,6 +3,7 @@
 *.bmp           binary
 *.c             text
 *.css           text
+*.desktop       text
 *.filters       text
 *.h             text
 *.hint          text
@@ -14,6 +15,7 @@
 *.po            text
 *.rc            text working-tree-encoding=utf-16le-bom
 *.slnx          text
+*.svg           text diff=xml
 *.ui            text diff=xml
 *.vcxproj       text
 *.xml           text

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Picture Viewer
+Comment=Picture Viewer
+Exec=mi19a009-viewer
+Icon=com.github.mi19a009.PictureViewer
+Terminal=false
+Type=Application
+StartupNotify=true

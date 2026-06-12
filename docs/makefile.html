@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+	<head>
+		<meta charset="UTF-8" />
+		<title>Makefile - Paint リポジトリ</title>
+	</head>
+	<body>
+		<nav>
+			<a href="index.html">もくじ</a>
+		</nav>
+		<h1>Paint リポジトリ</h1>
+		<h2>Makefile</h2>
+		<p>
+			GTK アプリケーションを作成する場合は Makefile を使用します。
+			Makefile のターゲットを以下に示します。
+		</p>
+		<h3>release ターゲット (既定)</h3>
+		<p>
+			最適化オプションを指定してアプリケーションを作成します。
+		</p>
+		<h3>clean ターゲット</h3>
+		<p>
+			生成したファイルを削除します。
+		</p>
+		<h3>build ターゲット</h3>
+		<p>
+			アプリケーションを作成します。
+		</p>
+		<h3>debug ターゲット</h3>
+		<p>
+			冗長化オプションを指定してアプリケーションを作成します。
+		</p>
+		<h3>*.gresource.c ターゲット</h3>
+		<p>
+			リソース ファイル (*.gresource.xml) からソース ファイル (*.c) を生成します。
+		</p>
+		<h3>*.gschema.valid ターゲット</h3>
+		<p>
+			スキーマ ファイル (*.gschema.xml) を検証します。
+		</p>
+		<h3>$(OBJ) ターゲット</h3>
+		<p>
+			ソース ファイル (*.c) をコンパイルしてオブジェクト ファイル (*.o) を生成します。
+			コンパイルしたファイルが出力される場所を以下に示します。
+		</p>
+		<table>
+			<tr>
+				<th>Make</th>
+				<th>Viewer</th>
+			</tr>
+			<tr>
+				<td>build</td>
+				<td>Viewer/build/</td>
+			</tr>
+			<tr>
+				<td>debug</td>
+				<td>Viewer/debug/</td>
+			</tr>
+			<tr>
+				<td>release</td>
+				<td>Viewer/release/</td>
+			</tr>
+		</table>
+		<h3>$(OUT) ターゲット</h3>
+		<p>
+			オブジェクト ファイル (*.o) をリンクして実行可能ファイルを生成します。
+			リンクしたファイルは ~/.local/bin/ へ出力されます。
+		</p>
+		<h3>$(OUTCONF) ターゲット</h3>
+		<p>
+			環境設定ファイル (*.gschema.xml) をインストールします。
+			環境設定ファイルは ~/.local/share/glib-2.0/schemas/ へ出力されます。
+		</p>
+		<h3>$(OUTENTRY) ターゲット</h3>
+		<p>
+			Desktop Entry ファイル (*.desktop) をインストールします。
+			Desktop Entry ファイルは ~/.local/share/applications/ へ出力されます。
+		</p>
+		<h3>$(OUTICON) ターゲット</h3>
+		<p>
+			アイコン ファイル (*.svg) をインストールします。
+			アイコン ファイルは ~/.local/share/icons/hicolor/scalable/apps/ へ出力されます。
+		</p>
+		<h3>$(OUTLANG) ターゲット</h3>
+		<p>
+			メッセージ カタログ ファイル (*.mo) をインストールします。
+			メッセージ カタログ ファイルが出力される場所を以下に示します。
+		</p>
+		<table>
+			<tr>
+				<th>LINGUAS</th>
+				<th>MESSAGES</th>
+			</tr>
+			<tr>
+				<td>ja</td>
+				<td>~/.local/share/locale/ja/LC_MESSAGES/</td>
+			</tr>
+		</table>
+		<footer>Copyright © 2026 Taichi Murakami.</footer>
+	</body>
+</html>
