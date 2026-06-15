@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+	<meta charset="UTF-8" />
+	<title>MSBuild - Paint リポジトリ</title>
+	<link href="index.css" rel="stylesheet" />
+</head>
+<body>
+<header>
+	<h1><a href="index.html">Paint リポジトリ</a></h1>
+</header>
+<main>
+<article>
+	<h2>MSBuild</h2>
+	<p>
+		Windows アプリケーションを作成する場合は MSBuild を使用します。
+		MSBuild を使用して Windows 用プロジェクトをビルドします。
+	</p>
+	<section>
+		<h3>ソリューションをビルド</h3>
+		<p>
+			MSBuild を使用して Windows アプリケーションを生成する例を以下に示します。
+		</p>
+		<blockquote>
+			<code>MSBuild /Target:Rebuild /Property:Configuration=Release;Platform=x64</code>
+		</blockquote>
+	</section>
+	<section>
+		<h3>プロジェクトのプロパティ</h3>
+		<p>
+			Visual Studio を使用する場合はプロパティ ページからプロジェクトのプロパティを設定します。
+			プロジェクトのプロパティを以下に示します。
+		</p>
+		<table>
+			<thead>
+				<tr>
+					<th>項目</th>
+					<th>構成</th>
+					<th>値</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td>[全般] [プラットフォーム ツールセット]</td>
+					<td>すべて</td>
+					<td>v143 (Visual Studio 2022)</td>
+				</tr>
+				<tr>
+					<td>[C/C++] [コード生成] [ランタイム ライブラリ]</td>
+					<td>Release</td>
+					<td></td>
+				</tr>
+				<tr>
+					<td>[リンカー] [デバッグ] [デバッグ情報の生成]</td>
+					<td>Release</td>
+					<td>いいえ</td>
+				</tr>
+			</tbody>
+		</table>
+		<section>
+			<h4>プラットフォーム ツールセット</h4>
+			<p>
+				GitHub Action で MSBuild を実行する場合は特定のプラットフォーム ツールセットを使用します。
+			</p>
+		</section>
+		<section>
+			<h4>ランタイム ライブラリ</h4>
+			<p>
+				デバッグ ビルド時はランタイム ライブラリをリンクします。
+			</p>
+			<p>
+				リリース ビルド時は Visual C++ ランタイム関数を使用する場合にランタイム ライブラリをリンクします。
+			</p>
+		</section>
+		<section>
+			<h4>デバッグ情報の生成</h4>
+			<p>
+				デバッグ ビルド時はデバッグ情報を生成します。
+			</p>
+			<p>
+				リリース ビルド時はデバッグ情報を生成しません。
+				Program Debug Database ファイル (*.pdb) は生成させません。
+			</p>
+		</section>
+	</section>
+</article>
+</main>
+<footer>
+	<p>Copyright © 2026 Taichi Murakami.</p>
+</footer>
+</body>
+</html>
