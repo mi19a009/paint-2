@@ -6,6 +6,7 @@ Copyright (C) 2026 Taichi Murakami.
 #include "viewer.h"
 #include "resource.h"
 #define ERRORMSGBOXFLAGS        (FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_FROM_SYSTEM)
+#define WS_HWNDVIEWER           (WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_HSCROLL)
 
 static HWND WINAPI
 CreateViewerWindow(_In_opt_ HINSTANCE hInstance);
@@ -346,7 +347,7 @@ CreateViewerWindow(_In_opt_ HINSTANCE hInstance)
 {
 	TCHAR strTitle[CCH_TITLE];
 	LoadString(hInstance, IDS_APPTITLE, strTitle, CCH_TITLE);
-	return CreateWindow(VIEWERCLASSNAME, strTitle, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, hInstance, NULL);
+	return CreateWindow(VIEWERCLASSNAME, strTitle, WS_HWNDVIEWER, CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, hInstance, NULL);
 }
 
 /*

@@ -5,6 +5,7 @@ Copyright (C) 2026 Taichi Murakami.
 #include "stdafx.h"
 #include "viewer.h"
 #include "resource.h"
+#define SCROLLLINE              16
 
 /* Viewer ウィンドウ インスタンス */
 typedef struct ViewerWindowExtra
@@ -55,19 +56,34 @@ static BOOL WINAPI
 OnEraseBackground(_In_ HWND hWnd, _In_ HDC hDC);
 
 static void WINAPI
-OnPaint(_In_ HWND hWnd);
-
-static BOOL WINAPI
-OnShowDialog(_In_ HWND hWnd, _In_ UINT uDialog);
-
-static BOOL WINAPI
-OnTranslateAccelerator(_In_ HWND hWnd, _In_ LPMSG lpMsg);
+OnKeyDown(_In_ HWND hWnd, _In_ TCHAR ch);
 
 static BOOL WINAPI
 OnLoad(_In_ HWND hWnd, _In_ LPCTSTR lpDocumentName);
 
 static void WINAPI
+OnPaint(_In_ HWND hWnd);
+
+static void WINAPI
+OnScroll(_In_ HWND hWnd, _In_ int nBar, _In_ UINT uScroll, _In_ int nThumb);
+
+static BOOL WINAPI
+OnShowDialog(_In_ HWND hWnd, _In_ UINT uDialog);
+
+static void WINAPI
+OnSize(_In_ HWND hWnd, _In_ UINT uSize, _In_ UINT nWidth, _In_ UINT nHeight);
+
+static BOOL WINAPI
+OnTranslateAccelerator(_In_ HWND hWnd, _In_ LPMSG lpMsg);
+
+static void WINAPI
 ClearDocument(_In_ HWND hWnd);
+
+static BOOL WINAPI
+Draw(_In_ HWND hWnd, _In_ HDC hdc, _In_ HBITMAP hbmImage);
+
+static void WINAPI
+GetImagePos(_In_ HWND hWnd, _Out_ LPINT lpX, _Out_ LPINT lpY);
 
 static HACCEL WINAPI
 InitAccelerators(_In_ HWND hWnd, _In_opt_ HINSTANCE hInstance);
@@ -108,6 +124,15 @@ UpdateImage(_In_ HWND hWnd);
 static void WINAPI
 UpdateImageMenuItems(_In_ HWND hWnd);
 
+static void WINAPI
+UpdateScrollPage(_In_ HWND hWnd, _In_ UINT nWidth, _In_ UINT nHeight);
+
+static void WINAPI
+UpdateScrollRange(_In_ HWND hWnd);
+
+static const BLENDFUNCTION BLEND =
+{ AC_SRC_OVER, 0, MAXBYTE, AC_SRC_ALPHA };
+
 /*
 Viewer ウィンドウ プロシージャです。
 */
@@ -131,8 +156,20 @@ ViewerWindowProc(_In_ HWND hWnd, _In_ UINT uMsg, _In_ WPARAM wParam, _In_ LPARAM
 	case WM_ERASEBKGND:
 		if (OnEraseBackground(hWnd, (HDC)wParam)) return TRUE;
 		else break;
+	case WM_HSCROLL:
+		OnScroll(hWnd, SB_HORZ, LOWORD(wParam), HIWORD(wParam));
+		return 0;
+	case WM_KEYDOWN:
+		OnKeyDown(hWnd, (TCHAR)wParam);
+		break;
 	case WM_PAINT:
 		OnPaint(hWnd);
+		return 0;
+	case WM_SIZE:
+		OnSize(hWnd, (UINT)wParam, LOWORD(lParam), HIWORD(lParam));
+		return 0;
+	case WM_VSCROLL:
+		OnScroll(hWnd, SB_VERT, LOWORD(wParam), HIWORD(wParam));
 		return 0;
 	case VWM_LOAD:
 		return OnLoad(hWnd, (LPCTSTR)lParam);
@@ -246,6 +283,70 @@ OnEraseBackground(_In_ HWND hWnd, _In_ HDC hDC)
 	return hBrush && GetClientRect(hWnd, &rcClient) && FillRect(hDC, &rcClient, hBrush);
 }
 
+static void WINAPI
+OnKeyDown(_In_ HWND hWnd, _In_ TCHAR ch)
+{
+	switch (ch)
+	{
+	case VK_PRIOR:
+		if (GetKeyState(VK_CONTROL) >= 0)
+		{
+			SendMessage(hWnd, WM_VSCROLL, MAKEWPARAM(SB_PAGEUP, 0), 0);
+		}
+		else
+		{
+			SendMessage(hWnd, WM_HSCROLL, MAKEWPARAM(SB_PAGELEFT, 0), 0);
+		}
+
+		break;
+	case VK_NEXT:
+		if (GetKeyState(VK_CONTROL) >= 0)
+		{
+			SendMessage(hWnd, WM_VSCROLL, MAKEWPARAM(SB_PAGEDOWN, 0), 0);
+		}
+		else
+		{
+			SendMessage(hWnd, WM_HSCROLL, MAKEWPARAM(SB_PAGERIGHT, 0), 0);
+		}
+
+		break;
+	case VK_END:
+		if (GetKeyState(VK_CONTROL) >= 0)
+		{
+			SendMessage(hWnd, WM_VSCROLL, MAKEWPARAM(SB_BOTTOM, 0), 0);
+		}
+		else
+		{
+			SendMessage(hWnd, WM_HSCROLL, MAKEWPARAM(SB_RIGHT, 0), 0);
+		}
+
+		break;
+	case VK_HOME:
+		if (GetKeyState(VK_CONTROL) >= 0)
+		{
+			SendMessage(hWnd, WM_VSCROLL, MAKEWPARAM(SB_TOP, 0), 0);
+		}
+		else
+		{
+			SendMessage(hWnd, WM_HSCROLL, MAKEWPARAM(SB_LEFT, 0), 0);
+		}
+
+		break;
+	case VK_LEFT:
+		SendMessage(hWnd, WM_HSCROLL, MAKEWPARAM(SB_LINELEFT, 0), 0);
+		break;
+	case VK_UP:
+		SendMessage(hWnd, WM_VSCROLL, MAKEWPARAM(SB_LINEUP, 0), 0);
+		break;
+	case VK_RIGHT:
+		SendMessage(hWnd, WM_HSCROLL, MAKEWPARAM(SB_LINERIGHT, 0), 0);
+		break;
+	case VK_DOWN:
+		SendMessage(hWnd, WM_VSCROLL, MAKEWPARAM(SB_LINEDOWN, 0), 0);
+		break;
+	}
+}
+
 /*
 指定したファイルを開きます。
 ファイルを開いた場合は TRUE を返します。
@@ -259,6 +360,7 @@ OnLoad(_In_ HWND hWnd, _In_ LPCTSTR lpDocumentName)
 	bResult = UpdateDocument(hWnd) && UpdateImage(hWnd);
 	UpdateCaption(hWnd);
 	UpdateImageMenuItems(hWnd);
+	UpdateScrollRange(hWnd);
 	InvalidateRect(hWnd, NULL, TRUE);
 	return bResult;
 }
@@ -280,11 +382,72 @@ OnPaint(_In_ HWND hWnd)
 
 		if (hBitmap)
 		{
-			DrawImage(hDC, NULL, hBitmap, FALSE);
+			Draw(hWnd, hDC, hBitmap);
 		}
 
 		EndPaint(hWnd, &paint);
 	}
+}
+
+static void WINAPI
+OnScroll(_In_ HWND hWnd, _In_ int nBar, _In_ UINT uScroll, _In_ int nThumb)
+{
+	SCROLLINFO si;
+	int nPos;
+	ZeroMemory(&si, sizeof si);
+	si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+	GetScrollInfo(hWnd, nBar, &si);
+	nPos = si.nPos;
+
+	switch (uScroll)
+	{
+	case SB_LINELEFT:
+		si.nPos -= SCROLLLINE;
+		break;
+	case SB_LINERIGHT:
+		si.nPos += SCROLLLINE;
+		break;
+	case SB_PAGELEFT:
+		si.nPos -= si.nPage;
+		break;
+	case SB_PAGERIGHT:
+		si.nPos += si.nPage;
+		break;
+	case SB_LEFT:
+		si.nPos = si.nMin;
+		break;
+	case SB_RIGHT:
+		si.nPos = si.nMax;
+		break;
+	case SB_THUMBPOSITION:
+	case SB_THUMBTRACK:
+		si.nPos = nThumb;
+		break;
+	default:
+		return;
+	}
+
+	si.fMask = SIF_POS;
+	SetScrollInfo(hWnd, nBar, &si, TRUE);
+	GetScrollInfo(hWnd, nBar, &si);
+
+	switch (nBar)
+	{
+	case SB_HORZ:
+		si.nMin = nPos - si.nPos;
+		si.nMax = 0;
+		break;
+	case SB_VERT:
+		si.nMin = 0;
+		si.nMax = nPos - si.nPos;
+		break;
+	default:
+		si.nMin = 0;
+		si.nMax = 0;
+		break;
+	}
+
+	ScrollWindow(hWnd, si.nMin, si.nMax, NULL, NULL);
 }
 
 /*
@@ -321,6 +484,24 @@ OnShowDialog(_In_ HWND hWnd, _In_ UINT uDialog)
 	return bResult;
 }
 
+/// <summary>
+/// ウィンドウの大きさを変更します。
+/// </summary>
+/// <param name="uSize">大きさ変更の種類</param>
+/// <param name="nWidth">クライアント領域の幅。</param>
+/// <param name="nHeight">クライアント領域の高さ。</param>
+static void WINAPI
+OnSize(_In_ HWND hWnd, _In_ UINT uSize, _In_ UINT nWidth, _In_ UINT nHeight)
+{
+	switch (uSize)
+	{
+	case SIZE_RESTORED:
+	case SIZE_MAXIMIZED:
+		UpdateScrollPage(hWnd, nWidth, nHeight);
+		break;
+	}
+}
+
 /*
 キーボード アクセラレーターを処理します。
 */
@@ -344,6 +525,43 @@ ClearDocument(_In_ HWND hWnd)
 	lpExtra = SetWindowLongPtr(hWnd, GWLP_HBMIMAGE, 0);
 	if (lpExtra) DeleteObject((HGDIOBJ)lpExtra);
 	SetWindowLong(hWnd, GWL_DOCUMENTFRAME, 0);
+}
+
+static BOOL WINAPI
+Draw(_In_ HWND hWnd, _In_ HDC hdc, _In_ HBITMAP hbmImage)
+{
+	HDC hdcImage;
+	BITMAP bm;
+	int X, Y;
+	BOOL bResult;
+	hdcImage = CreateCompatibleDC(hdc);
+
+	if (hdcImage)
+	{
+		GetObject(hbmImage, sizeof bm, &bm);
+		GetImagePos(hWnd, &X, &Y);
+		SelectObject(hdcImage, hbmImage);
+		bResult = AlphaBlend(hdc, X, Y, bm.bmWidth, bm.bmHeight, hdcImage, 0, 0, bm.bmWidth, bm.bmHeight, BLEND);
+		DeleteDC(hdcImage);
+	}
+	else
+	{
+		bResult = FALSE;
+	}
+
+	return bResult;
+}
+
+static void WINAPI
+GetImagePos(_In_ HWND hWnd, _Out_ LPINT lpX, _Out_ LPINT lpY)
+{
+	SCROLLINFO si;
+	ZeroMemory(&si, sizeof si);
+	si.fMask = SIF_POS;
+	GetScrollInfo(hWnd, SB_HORZ, &si);
+	*lpX = -si.nPos;
+	GetScrollInfo(hWnd, SB_VERT, &si);
+	*lpY = -si.nPos;
 }
 
 /*
@@ -781,4 +999,43 @@ UpdateImageMenuItems(_In_ HWND hWnd)
 		SetMenuItemInfo(hMenu, IDM_PRINT, FALSE, &info);
 		SetMenuItemInfo(hMenu, IDM_PAGESETUP, FALSE, &info);
 	}
+}
+
+static void WINAPI
+UpdateScrollPage(_In_ HWND hWnd, _In_ UINT nWidth, _In_ UINT nHeight)
+{
+	SCROLLINFO info;
+	ZeroMemory(&info, sizeof info);
+	info.cbSize = sizeof info;
+	info.fMask = SIF_PAGE;
+	info.nPage = nWidth;
+	SetScrollInfo(hWnd, SB_HORZ, &info, TRUE);
+	info.nPage = nHeight;
+	SetScrollInfo(hWnd, SB_VERT, &info, TRUE);
+}
+
+static void WINAPI
+UpdateScrollRange(_In_ HWND hWnd)
+{
+	HBITMAP hBitmap;
+	BITMAP bm;
+	SCROLLINFO si;
+	hBitmap = (HBITMAP)GetWindowLongPtr(hWnd, GWLP_HBMIMAGE);
+
+	if (hBitmap)
+	{
+		GetObject(hBitmap, sizeof bm, &bm);
+	}
+	else
+	{
+		ZeroMemory(&bm, sizeof bm);
+	}
+
+	ZeroMemory(&si, sizeof si);
+	si.cbSize = sizeof si;
+	si.fMask = SIF_RANGE;
+	si.nMax = bm.bmWidth;
+	SetScrollInfo(hWnd, SB_HORZ, &si, TRUE);
+	si.nMax = bm.bmHeight;
+	SetScrollInfo(hWnd, SB_VERT, &si, TRUE);
 }
